@@ -7,16 +7,25 @@ internal class ReferenceCoersion<T> : Coersion<T>
 {
     private static readonly EqualityComparer<T> _comparer = EqualityComparer<T>.Default;
 
-    public override bool Equals(T x, T y) => (x is null) ? y is null : !(y is null) && _comparer.Equals(x, y);
+    public override bool Equals(T x, T y)
+    {
+        x = Normalize(x);
+        y = Normalize(y);
+        return (x is null) ? y is null : (y is not null && _comparer.Equals(x, y));
+    }
 
-    public override int GetHashCode(T obj) => (obj is null) ? 0 : _comparer.GetHashCode(obj);
+    public override int GetHashCode(T obj)
+    {
+        obj = Normalize(obj);
+        return (obj is null) ? 0 : _comparer.GetHashCode(obj);
+    }
 
     public override bool TryCast(object obj, out T result)
     {
         if (obj is null)
-            result = null;
+            result = Normalize(null);
         else if (obj is T t)
-            result = t;
+            result = Normalize(t);
         else
         {
             result = null;

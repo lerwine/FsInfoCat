@@ -57,7 +57,7 @@ public abstract class Coersion<T> : ICoersion<T>
     /// <param name="obj">The object.</param>
     /// <returns><paramref name="obj"/> cast as type <typeparamref name="T"/>.</returns>
     /// <exception cref="InvalidCastException"><paramref name="obj"/> could not be cast as type <typeparamref name="T"/>.</exception>
-    public virtual T Cast(object obj) => (T)obj;
+    public virtual T Cast(object obj) => Normalize((T)obj);
 
     /// <summary>
     /// Attempts to coerce an object to type <typeparamref name="T"/>.
@@ -70,15 +70,10 @@ public abstract class Coersion<T> : ICoersion<T>
     {
         if (TryCast(obj, out result))
             return true;
-        if (obj is null)
-        {
-            result = default;
-            return false;
-        }
-        if (Converter.CanConvertFrom(obj.GetType()))
+        if (obj is not null)
             try
             {
-                result = (T)Converter.ConvertFrom(obj);
+                result = Normalize(OnConvert(obj));
                 return true;
             }
             catch { /* ignored on purpose */ }
@@ -105,7 +100,7 @@ public abstract class Coersion<T> : ICoersion<T>
     {
         if (TryCast(obj, out T result))
             return result;
-        return OnConvert(obj);
+        return Normalize(OnConvert(obj));
     }
 
     /// <summary>
@@ -147,9 +142,9 @@ public abstract class Coersion<T> : ICoersion<T>
     /// <returns>A hash code for this instance, suitable for use in hashing algorithms and data structures like a hash table.</returns>
     public abstract int GetHashCode(T obj);
 
-    bool IEqualityComparer.Equals(object x, object y) => (x is T a && y is T b) ? Equals(a, b) : Equals(x, y);
+    bool IEqualityComparer.Equals(object x, object y) => (TryCast(x, out T a) && TryCast(y, out T b)) ? Equals(a, b) : Equals(x, y);
 
-    int IEqualityComparer.GetHashCode(object obj) => (obj is T t) ? GetHashCode(t) : ((obj is null) ? 0 : obj.GetHashCode());
+    int IEqualityComparer.GetHashCode(object obj) => TryCast(obj, out T t) ? GetHashCode(t) : ((obj is null) ? 0 : obj.GetHashCode());
 
     /// <summary>
     /// Normalizes the specified value.

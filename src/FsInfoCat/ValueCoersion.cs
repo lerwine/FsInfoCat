@@ -18,9 +18,9 @@ public class ValueCoersion<T> : Coersion<T>
     private static readonly EqualityComparer<T> _comparer = EqualityComparer<T>.Default;
 
 #pragma warning disable CS1591 // Missing XML comment for publicly visible type or member
-    public override bool Equals(T x, T y) => _comparer.Equals(x, y);
+    public override bool Equals(T x, T y) => _comparer.Equals(Normalize(x), Normalize(y));
 
-    public override int GetHashCode(T obj) => _comparer.GetHashCode(obj);
+    public override int GetHashCode(T obj) => _comparer.GetHashCode(Normalize(obj));
 #pragma warning restore CS1591 // Missing XML comment for publicly visible type or member
 
     /// <summary>
@@ -33,7 +33,7 @@ public class ValueCoersion<T> : Coersion<T>
     {
         if (obj is T t)
         {
-            result = t;
+            result = Normalize(t);
             return true;
         }
         result = default;

@@ -26,7 +26,7 @@ public class NormalizedOrEmptyStringCoersion(IEqualityComparer<string> comparer)
     /// <param name="obj">The object.</param>
     /// <returns><paramref name="obj"/> cast as a <see cref="string"/>.</returns>
     /// <exception cref="InvalidCastException"><paramref name="obj"/> could not be cast as a <see cref="string"/>.</exception>
-    public virtual string Cast(object obj) => StringExtensionMethods.AsWsNormalizedOrEmpty((string)obj);
+    public virtual string Cast(object obj) => Normalize((string)obj);
 
     /// <summary>
     /// Coerces the specified object to a <see cref="string"/>.
@@ -34,7 +34,7 @@ public class NormalizedOrEmptyStringCoersion(IEqualityComparer<string> comparer)
     /// <param name="obj">The input object.</param>
     /// <returns><paramref name="obj"/> coerced as a <see cref="string"/>.</returns>
     /// <exception cref="NotSupportedException"><paramref name="obj"/> could not be converted to a <see cref="string"/>.</exception>
-    public virtual string Coerce(object obj) => (obj is null) ? "" : StringExtensionMethods.AsWsNormalizedOrEmpty((obj is string text) ? text : obj.ToString() ?? "");
+    public virtual string Coerce(object obj) => Normalize((obj is null) ? null : ((obj is string text) ? text : obj.ToString()));
 
     /// <summary>
     /// Normalizes the specified value.
@@ -49,9 +49,14 @@ public class NormalizedOrEmptyStringCoersion(IEqualityComparer<string> comparer)
         Equals(x, y);
 
 #pragma warning disable CS1591 // Missing XML comment for publicly visible type or member
-    public bool Equals(string x, string y) => _backingComparer.Equals(x.AsWsNormalizedOrEmpty(), y.AsWsNormalizedOrEmpty());
+    public virtual bool Equals(string x, string y)
+    {
+        x = Normalize(x);
+        y = Normalize(y);
+        return (x is null) ? y is null : (y is not null && _backingComparer.Equals(x, y));
+    }
 
-    public int GetHashCode(string obj) => _backingComparer.GetHashCode(obj.AsWsNormalizedOrEmpty());
+    public virtual int GetHashCode(string obj) => _backingComparer.GetHashCode(Normalize(obj) ?? "");
 #pragma warning restore CS1591 // Missing XML comment for publicly visible type or member
 
     int IEqualityComparer.GetHashCode(object obj) => TryCast(obj, out string text) ? GetHashCode(text) : ((obj is null) ? 0 : obj.GetHashCode());
@@ -65,9 +70,9 @@ public class NormalizedOrEmptyStringCoersion(IEqualityComparer<string> comparer)
     public virtual bool TryCast(object obj, out string result)
     {
         if (obj is null)
-            result = "";
+            result = Normalize(null);
         else if (obj is string text)
-            result = text.AsWsNormalizedOrEmpty();
+            result = Normalize(text);
         else
         {
             result = null;
@@ -93,17 +98,19 @@ public class NormalizedOrEmptyStringCoersion(IEqualityComparer<string> comparer)
     public virtual bool TryCoerce(object obj, out string result)
     {
         if (obj is null)
-            result = "";
+            result = Normalize(null);
         else if (obj is string text)
-            result = text.AsWsNormalizedOrEmpty();
+            result = Normalize(text);
         else
         {
-            try { result = obj.ToString()?.AsWsNormalizedOrEmpty() ?? ""; }
+            string t;
+            try { t = obj.ToString(); }
             catch
             {
                 result = null;
                 return false;
             }
+            result = Normalize(t);
         }
         return true;
     }

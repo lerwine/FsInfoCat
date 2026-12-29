@@ -1,7 +1,6 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
-using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 
 namespace FsInfoCat;
@@ -14,9 +13,6 @@ public class NonWhiteSpaceOrEmptyStringCoersion(IEqualityComparer<string> compar
 {
     private static string EmptyUnlessHasNonWhitespace(string source) =>
         (source is not null && (source.Length == 0 || source.Any(c => !(char.IsWhiteSpace(c) || char.IsControl(c))))) ? source : "";
-
-    private static string WhitespaceToEmpty([DisallowNull] string source) =>
-        (source.Length == 0 || source.Any(c => !(char.IsWhiteSpace(c) || char.IsControl(c)))) ? source : "";
 
     /// <summary>
     /// Gets the default <see cref="NonWhiteSpaceOrEmptyStringCoersion"/> instance.
@@ -34,7 +30,7 @@ public class NonWhiteSpaceOrEmptyStringCoersion(IEqualityComparer<string> compar
     /// <param name="obj">The object.</param>
     /// <returns><paramref name="obj"/> cast as a <see cref="string"/>.</returns>
     /// <exception cref="InvalidCastException"><paramref name="obj"/> could not be cast as a <see cref="string"/>.</exception>
-    public virtual string Cast(object obj) => EmptyUnlessHasNonWhitespace((string)obj);
+    public virtual string Cast(object obj) => Normalize((string)obj);
 
     /// <summary>
     /// Coerces the specified object to a <see cref="string"/>.
@@ -42,7 +38,7 @@ public class NonWhiteSpaceOrEmptyStringCoersion(IEqualityComparer<string> compar
     /// <param name="obj">The input object.</param>
     /// <returns><paramref name="obj"/> coerced as a <see cref="string"/>.</returns>
     /// <exception cref="NotSupportedException"><paramref name="obj"/> could not be converted to a <see cref="string"/>.</exception>
-    public virtual string Coerce(object obj) => (obj is null) ? "" : WhitespaceToEmpty((obj is string text) ? text : obj?.ToString() ?? "");
+    public virtual string Coerce(object obj) => Normalize((obj is null) ? null : ((obj is string text) ? text : obj.ToString()));
 
     /// <summary>
     /// Normalizes the specified value.
@@ -57,9 +53,14 @@ public class NonWhiteSpaceOrEmptyStringCoersion(IEqualityComparer<string> compar
         Equals(x, y);
 
 #pragma warning disable CS1591 // Missing XML comment for publicly visible type or member
-    public bool Equals(string x, string y) => string.IsNullOrWhiteSpace(x) ? string.IsNullOrWhiteSpace(y) : (!(y is null) && _backingComparer.Equals(x, y));
+    public virtual bool Equals(string x, string y)
+    {
+        x = Normalize(x);
+        y = Normalize(y);
+        return (x is null) ? y is null : (y is not null && _backingComparer.Equals(x, y));
+    }
 
-    public int GetHashCode(string obj) => _backingComparer.GetHashCode(obj ?? "");
+    public virtual int GetHashCode(string obj) => _backingComparer.GetHashCode(Normalize(obj) ?? "");
 #pragma warning restore CS1591 // Missing XML comment for publicly visible type or member
 
     int IEqualityComparer.GetHashCode(object obj) => TryCast(obj, out string text) ? GetHashCode(text) : ((obj is null) ? 0 : obj.GetHashCode());
@@ -73,9 +74,9 @@ public class NonWhiteSpaceOrEmptyStringCoersion(IEqualityComparer<string> compar
     public virtual bool TryCast(object obj, out string result)
     {
         if (obj is null)
-            result = "";
+            result = Normalize(null);
         else if (obj is string text)
-            result = WhitespaceToEmpty(text);
+            result = Normalize(text);
         else
         {
             result = null;
@@ -101,17 +102,19 @@ public class NonWhiteSpaceOrEmptyStringCoersion(IEqualityComparer<string> compar
     public virtual bool TryCoerce(object obj, out string result)
     {
         if (obj is null)
-            result = "";
+            result = Normalize(null);
         else if (obj is string text)
-            result = WhitespaceToEmpty(text);
+            result = Normalize(text);
         else
         {
-            try { result = WhitespaceToEmpty(obj.ToString() ?? ""); }
+            string t;
+            try { t = obj.ToString(); }
             catch
             {
                 result = null;
                 return false;
             }
+            result = Normalize(t);
         }
         return true;
     }

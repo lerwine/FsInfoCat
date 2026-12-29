@@ -36,7 +36,7 @@ public class EnumerableCoersion<T>(ICoersion<T> elementCoersion) : ICoersion<IEn
     /// <returns><paramref name="obj"/> cast as type <see cref="IEnumerable{T}"/> with element type <typeparamref name="T"/>.</returns>
     /// <exception cref="InvalidCastException"><paramref name="obj"/> could not be cast as <see cref="IEnumerable{T}"/> with element type <typeparamref name="T"/>.</exception>
     /// <exception cref="FormatException"><paramref name="obj"/> was a character sequence that could not be parsed as <see cref="IEnumerable{T}"/> with element type <typeparamref name="T"/>.</exception>
-    public virtual IEnumerable<T> Cast(object obj) => (IEnumerable<T>)obj;
+    public virtual IEnumerable<T> Cast(object obj) => Normalize((IEnumerable<T>)obj);
 
     /// <summary>
     /// Coerces the specified object to <see cref="IEnumerable{T}"/> with element type <typeparamref name="T"/>.
@@ -49,10 +49,10 @@ public class EnumerableCoersion<T>(ICoersion<T> elementCoersion) : ICoersion<IEn
         if (TryCast(obj, out IEnumerable<T> result))
             return result;
         if (_backingCoersion.TryCast(obj, out T e))
-            return [e];
+            return Normalize([e]);
         if (obj is IEnumerable g)
-            return g.Cast<object>().Select(_backingCoersion.Coerce);
-        return [_backingCoersion.Coerce(obj)];
+            return Normalize(g.Cast<object>().Select(_backingCoersion.Coerce));
+        return Normalize([_backingCoersion.Coerce(obj)]);
     }
 
     /// <summary>
@@ -67,6 +67,8 @@ public class EnumerableCoersion<T>(ICoersion<T> elementCoersion) : ICoersion<IEn
 #pragma warning disable CS1591 // Missing XML comment for publicly visible type or member
     public virtual bool Equals(IEnumerable<T> x, IEnumerable<T> y)
     {
+        x = Normalize(x);
+        y = Normalize(y);
         if (x is null)
             return y is null;
         if (y is null)
@@ -74,7 +76,7 @@ public class EnumerableCoersion<T>(ICoersion<T> elementCoersion) : ICoersion<IEn
         return ReferenceEquals(x, y) || x.SequenceEqual(y, _backingCoersion);
     }
 
-    public virtual int GetHashCode(IEnumerable<T> obj) => obj.GetAggregateHashCode(_backingCoersion);
+    public virtual int GetHashCode(IEnumerable<T> obj) => Normalize(obj).GetAggregateHashCode(_backingCoersion);
 #pragma warning restore CS1591 // Missing XML comment for publicly visible type or member
 
     /// <summary>
@@ -86,9 +88,9 @@ public class EnumerableCoersion<T>(ICoersion<T> elementCoersion) : ICoersion<IEn
     public virtual bool TryCast(object obj, [MaybeNullWhen(false)] out IEnumerable<T> result)
     {
         if (obj is null)
-            result = null;
+            result = Normalize(null);
         else if (obj is IEnumerable<T> t)
-            result = t;
+            result = Normalize(t);
         else
         {
             result = null;
@@ -136,12 +138,13 @@ public class EnumerableCoersion<T>(ICoersion<T> elementCoersion) : ICoersion<IEn
             result = null;
             return false;
         }
+        result = Normalize(result);
         return true;
     }
 
     object ICoersion.Cast(object obj) => Cast(obj);
 
-    object ICoersion.Coerce(object obj) => Cast(obj);
+    object ICoersion.Coerce(object obj) => Coerce(obj);
 
     bool ICoersion.TryCast(object obj, out object result)
     {
@@ -189,7 +192,7 @@ public abstract class EnumerableCoersion<TElement, TEnumerable>(ICoersion<TEleme
     /// <returns><paramref name="obj"/> cast as type <typeparamref name="TEnumerable"/>.</returns>
     /// <exception cref="InvalidCastException"><paramref name="obj"/> could not be cast as type <typeparamref name="TEnumerable"/>.</exception>
     /// <exception cref="FormatException"><paramref name="obj"/> was a character sequence that could not be parsed as type <typeparamref name="TEnumerable"/>.</exception>
-    public virtual TEnumerable Cast(object obj) => (TEnumerable)obj;
+    public virtual TEnumerable Cast(object obj) => Normalize((TEnumerable)obj);
 
     /// <summary>
     /// Coerces the specified object to type <typeparamref name="TEnumerable"/>.
@@ -201,7 +204,7 @@ public abstract class EnumerableCoersion<TElement, TEnumerable>(ICoersion<TEleme
     {
         if (TryCast(obj, out TEnumerable result))
             return result;
-        return CreateFromEnumerable(_backingCoersion.Coerce(obj));
+        return Normalize(CreateFromEnumerable(_backingCoersion.Coerce(obj)));
     }
 
     /// <summary>
@@ -209,7 +212,7 @@ public abstract class EnumerableCoersion<TElement, TEnumerable>(ICoersion<TEleme
     /// </summary>
     /// <param name="obj">The value to normalize.</param>
     /// <returns>The normalized value.</returns>
-    public virtual TEnumerable Normalize([DisallowNull] TEnumerable obj) => obj;
+    public virtual TEnumerable Normalize([AllowNull] TEnumerable obj) => obj;
 
     object ICoersion.Normalize(object obj) => Normalize((TEnumerable)obj);
 
@@ -222,9 +225,9 @@ public abstract class EnumerableCoersion<TElement, TEnumerable>(ICoersion<TEleme
     public virtual bool TryCast(object obj, [MaybeNullWhen(false)] out TEnumerable result)
     {
         if (obj is null)
-            result = null;
+            result = Normalize(null);
         else if (obj is TEnumerable t)
-            result = t;
+            result = Normalize(t);
         else
         {
             result = null;
@@ -243,8 +246,11 @@ public abstract class EnumerableCoersion<TElement, TEnumerable>(ICoersion<TEleme
     {
         if (TryCast(obj, out result))
             return true;
-        if (_backingCoersion.TryCoerce(obj, out IEnumerable<TElement> e))
-            return TryCreateFromEnumerable(e, out result);
+        if (_backingCoersion.TryCoerce(obj, out IEnumerable<TElement> e) && TryCreateFromEnumerable(e, out result))
+        {
+            result = Normalize(result);
+            return true;
+        }
         result = default;
         return false;
     }
@@ -267,9 +273,9 @@ public abstract class EnumerableCoersion<TElement, TEnumerable>(ICoersion<TEleme
     protected abstract bool TryCreateFromEnumerable(IEnumerable<TElement> elements, out TEnumerable result);
 
 #pragma warning disable CS1591 // Missing XML comment for publicly visible type or member
-    public virtual bool Equals(TEnumerable x, TEnumerable y) => _backingCoersion.Equals(x, y);
+    public virtual bool Equals(TEnumerable x, TEnumerable y) => _backingCoersion.Equals(Normalize(x), Normalize(y));
 
-    public virtual int GetHashCode(TEnumerable obj) => _backingCoersion.GetHashCode(obj);
+    public virtual int GetHashCode(TEnumerable obj) => _backingCoersion.GetHashCode(Normalize(obj));
 #pragma warning restore CS1591 // Missing XML comment for publicly visible type or member
 
     object ICoersion.Cast(object obj) => Cast(obj);
@@ -285,12 +291,13 @@ public abstract class EnumerableCoersion<TElement, TEnumerable>(ICoersion<TEleme
 
     bool ICoersion.TryCoerce(object obj, out object result)
     {
-        bool r = TryCast(obj, out TEnumerable e);
+        bool r = TryCoerce(obj, out TEnumerable e);
         result = e;
         return r;
     }
 
-    bool IEqualityComparer.Equals(object x, object y) => ((IEqualityComparer)_backingCoersion).Equals(x, y);
+    bool IEqualityComparer.Equals(object x, object y) => TryCast(x, out TEnumerable a) && TryCast(y, out TEnumerable b) ? Equals(a, b) :
+        Equals(x, y);
 
-    int IEqualityComparer.GetHashCode(object obj) => ((IEqualityComparer)_backingCoersion).GetHashCode(obj);
+    int IEqualityComparer.GetHashCode(object obj) => TryCast(obj, out TEnumerable t) ? GetHashCode(t) : ((obj is null) ? 0 : obj.GetHashCode());
 }

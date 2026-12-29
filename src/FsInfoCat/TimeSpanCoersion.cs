@@ -32,23 +32,23 @@ public class TimeSpanCoersion : ValueCoersion<TimeSpan>
 
 #pragma warning disable CS1591 // Missing XML comment for publicly visible type or member
     protected override TimeSpan OnConvert(object obj) => (obj is DateTime dateTime) ? dateTime.TimeOfDay : (obj is DateTimeOffset offset) ? offset.Offset :
-        (obj is long ticks) ? new TimeSpan(ticks) : (obj is string s && TimeSpan.TryParse(s, out TimeSpan timeSpan)) ? timeSpan : base.Coerce(obj);
+        (obj is long ticks) ? new TimeSpan(ticks) : (obj is string s && TimeSpan.TryParse(s, out TimeSpan timeSpan)) ? timeSpan : base.OnConvert(obj);
 #pragma warning restore CS1591 // Missing XML comment for publicly visible type or member
 
     class Seconds : TimeSpanCoersion
     {
-        public override TimeSpan Normalize(TimeSpan obj) => (obj.Milliseconds == 0) ? obj : new(obj.Days, obj.Hours, obj.Minutes, obj.Seconds, 0);
+        public override TimeSpan Normalize(TimeSpan obj) => (obj.Ticks % TimeSpan.TicksPerSecond == 0) ? obj : new(obj.Days, obj.Hours, obj.Minutes, obj.Seconds, 0);
     }
 
     class Minutes : TimeSpanCoersion
     {
-        public override TimeSpan Normalize(TimeSpan obj) => (obj.Milliseconds == 0 && obj.Seconds == 0) ? obj :
+        public override TimeSpan Normalize(TimeSpan obj) => (obj.Ticks % TimeSpan.TicksPerMinute == 0) ? obj :
             new(obj.Days, obj.Hours, obj.Minutes, 0, 0);
     }
 
     class Hours : TimeSpanCoersion
     {
-        public override TimeSpan Normalize(TimeSpan obj) => (obj.Milliseconds == 0 && obj.Seconds == 0 && obj.Minutes == 0) ? obj :
+        public override TimeSpan Normalize(TimeSpan obj) => (obj.Ticks % TimeSpan.TicksPerHour == 0) ? obj :
             new(obj.Days, obj.Hours, 0, 0, 0);
     }
 }

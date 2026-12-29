@@ -357,8 +357,8 @@ public class ByteArrayCoersion(BinaryStringAffinity affinity = default) : Enumer
     /// <exception cref="FormatException"><paramref name="obj"/> was a character sequence that could not be parsed as an <see cref="Array"/> of <see cref="byte"/> values.</exception>
     public override byte[] Coerce(object obj) => obj switch
     {
-        byte[] arr => arr,
-        string ec => [.. Parse(ec, Affinity)],
+        byte[] arr => Normalize(arr),
+        string ec => Normalize([.. Parse(ec, Affinity)]),
         _ => base.Coerce(obj),
     };
 
@@ -374,10 +374,15 @@ public class ByteArrayCoersion(BinaryStringAffinity affinity = default) : Enumer
         switch (obj)
         {
             case byte[] arr:
-                result = arr;
+                result = Normalize(arr);
                 break;
             case string ec:
-                result = [.. Parse(ec, Affinity)];
+                try { result = Normalize([.. Parse(ec, Affinity)]); }
+                catch
+                {
+                    result = null;
+                    return false;
+                }
                 break;
             default:
                 return base.TryCoerce(obj, out result);

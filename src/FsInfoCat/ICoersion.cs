@@ -87,7 +87,7 @@ public interface ICoersion<T> : ICoersion, IEqualityComparer<T>
     /// </summary>
     /// <param name="obj">The value to normalize.</param>
     /// <returns>The normalized value.</returns>
-    T Normalize([DisallowNull] T obj);
+    T Normalize([AllowNull] T obj);
 
     /// <summary>
     /// Attempts to cast an object as type <typeparamref name="T"/>.
